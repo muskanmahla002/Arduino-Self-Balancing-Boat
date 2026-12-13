@@ -1,0 +1,277 @@
+
+#include <Wire.h>
+
+unsigned char motor1_A = 2;
+unsigned char motor1_B = 3;
+unsigned char motor2_A = 4;
+unsigned char motor2_B = 5;
+unsigned char motor3_A = 6;
+unsigned char motor3_B = 7;
+unsigned char motor4_A = 8;
+unsigned char motor4_B = 9;
+unsigned char enable_1 = 10;
+unsigned char enable_2 = 11;
+
+float x_axis_roll;
+float y_axis_roll;
+float speed_value;
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+
+  // ADXL345 Initialization
+  Wire.beginTransmission(0x53);
+  Wire.write(0x2C);
+  Wire.write(0x08);
+  Wire.endTransmission();
+
+  Wire.beginTransmission(0x53);
+  Wire.write(0x31);
+  Wire.write(0x08);
+  Wire.endTransmission();
+
+  Wire.beginTransmission(0x53);
+  Wire.write(0x2D);
+  Wire.write(0x08);
+  Wire.endTransmission();
+
+  // Motor Pin Configuration
+  pinMode(motor1_A, OUTPUT);
+  pinMode(motor1_B, OUTPUT);
+  pinMode(motor2_A, OUTPUT);
+  pinMode(motor2_B, OUTPUT);
+  pinMode(motor3_A, OUTPUT);
+  pinMode(motor3_B, OUTPUT);
+  pinMode(motor4_A, OUTPUT);
+  pinMode(motor4_B, OUTPUT);
+
+  pinMode(enable_1, OUTPUT);
+  pinMode(enable_2, OUTPUT);
+}
+
+void loop() {
+
+  // Read X-axis
+  Wire.beginTransmission(0x53);
+  Wire.write(0x32);
+  Wire.endTransmission();
+  Wire.requestFrom(0x53, 1);
+  byte x0 = Wire.read();
+
+  Wire.beginTransmission(0x53);
+  Wire.write(0x33);
+  Wire.endTransmission();
+  Wire.requestFrom(0x53, 1);
+  byte x1 = Wire.read();
+  x1 = x1 & 0x03;
+
+  uint16_t x = (x1 << 8) + x0;
+  int16_t xf = x;
+
+  if (xf > 511) {
+    xf = xf - 1024;
+  }
+
+  float xa = xf * 0.004;
+
+  Serial.print("X = ");
+  Serial.print(xa);
+  Serial.println(" g");
+
+  // Read Y-axis
+  Wire.beginTransmission(0x53);
+  Wire.write(0x34);
+  Wire.endTransmission();
+  Wire.requestFrom(0x53, 1);
+  byte y0 = Wire.read();
+
+  Wire.beginTransmission(0x53);
+  Wire.write(0x35);
+  Wire.endTransmission();
+  Wire.requestFrom(0x53, 1);
+  byte y1 = Wire.read();
+  y1 = y1 & 0x03;
+
+  uint16_t y = (y1 << 8) + y0;
+  int16_t yf = y;
+
+  if (yf > 511) {
+    yf = yf - 1024;
+  }
+
+  float ya = yf * 0.004;
+
+  Serial.print("Y = ");
+  Serial.print(ya);
+  Serial.println(" g");
+
+  // Read Z-axis
+  Wire.beginTransmission(0x53);
+  Wire.write(0x36);
+  Wire.endTransmission();
+  Wire.requestFrom(0x53, 1);
+  byte z0 = Wire.read();
+
+  Wire.beginTransmission(0x53);
+  Wire.write(0x37);
+  Wire.endTransmission();
+  Wire.requestFrom(0x53, 1);
+  byte z1 = Wire.read();
+  z1 = z1 & 0x03;
+
+  uint16_t z = (z1 << 8) + z0;
+  int16_t zf = z;
+
+  if (zf > 511) {
+    zf = zf - 1024;
+  }
+
+  float za = zf * 0.004;
+
+  Serial.print("Z = ");
+  Serial.print(za);
+  Serial.println(" g");
+  Serial.println();
+
+  x_axis_roll = xa;
+  y_axis_roll = ya;
+
+  // X-axis Motor Control: Motor 3 and Motor 4
+
+  if (x_axis_roll > 0.08) {
+
+    digitalWrite(motor3_A, HIGH);
+    digitalWrite(motor3_B, LOW);
+
+    digitalWrite(motor4_A, LOW);
+    digitalWrite(motor4_B, HIGH);
+
+    Serial.println("MOTOR3 FORWARD");
+    Serial.println("MOTOR4 REVERSE");
+
+    speed_value = x_axis_roll * 750;
+
+    if (speed_value >= 255) {
+      speed_value = 255;
+    }
+
+    if (speed_value <= 100) {
+      speed_value = 100;
+    }
+
+    Serial.println("Speed value:");
+    Serial.println(speed_value);
+
+    analogWrite(11, speed_value);
+  }
+
+  else if (x_axis_roll < -0.08) {
+
+    digitalWrite(motor3_A, LOW);
+    digitalWrite(motor3_B, HIGH);
+
+    digitalWrite(motor4_A, HIGH);
+    digitalWrite(motor4_B, LOW);
+
+    Serial.println("MOTOR3 REVERSE");
+    Serial.println("MOTOR4 FORWARD");
+
+    speed_value = x_axis_roll * -750;
+
+    if (speed_value >= 255) {
+      speed_value = 255;
+    }
+
+    if (speed_value <= 100) {
+      speed_value = 100;
+    }
+
+    Serial.println("Speed value:");
+    Serial.println(speed_value);
+
+    analogWrite(11, speed_value);
+  }
+
+  else {
+
+    digitalWrite(motor3_A, LOW);
+    digitalWrite(motor3_B, LOW);
+
+    digitalWrite(motor4_A, LOW);
+    digitalWrite(motor4_B, LOW);
+
+    Serial.println("MOTOR3 OFF");
+    Serial.println("MOTOR4 OFF");
+  }
+
+  // Y-axis Motor Control: Motor 1 and Motor 2
+
+  if (y_axis_roll > 0.08) {
+
+    Serial.println("MOTOR1 FORWARD");
+    Serial.println("MOTOR2 REVERSE");
+
+    digitalWrite(motor1_A, LOW);
+    digitalWrite(motor1_B, HIGH);
+
+    digitalWrite(motor2_A, HIGH);
+    digitalWrite(motor2_B, LOW);
+
+    speed_value = y_axis_roll * 750;
+
+    if (speed_value >= 255) {
+      speed_value = 255;
+    }
+
+    if (speed_value <= 100) {
+      speed_value = 100;
+    }
+
+    Serial.println("Speed value:");
+    Serial.println(speed_value);
+
+    analogWrite(10, speed_value);
+  }
+
+  else if (y_axis_roll < -0.08) {
+
+    Serial.println("MOTOR1 REVERSE");
+    Serial.println("MOTOR2 FORWARD");
+
+    digitalWrite(motor1_A, HIGH);
+    digitalWrite(motor1_B, LOW);
+
+    digitalWrite(motor2_A, LOW);
+    digitalWrite(motor2_B, HIGH);
+
+    speed_value = y_axis_roll * -750;
+
+    if (speed_value >= 255) {
+      speed_value = 255;
+    }
+
+    if (speed_value <= 100) {
+      speed_value = 100;
+    }
+
+    Serial.println("Speed value:");
+    Serial.println(speed_value);
+
+    analogWrite(10, speed_value);
+  }
+
+  else {
+
+    Serial.println("MOTOR1 OFF");
+    Serial.println("MOTOR2 OFF");
+
+    digitalWrite(motor1_A, LOW);
+    digitalWrite(motor1_B, LOW);
+
+    digitalWrite(motor2_A, LOW);
+    digitalWrite(motor2_B, LOW);
+  }
+
+  delay(500);
+}
